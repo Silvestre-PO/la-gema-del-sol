@@ -2,7 +2,8 @@ AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: >
   La Gema del Sol — RPG 2D pixel art con NPCs agénticos impulsados por Amazon Bedrock.
-  Base IaC: DynamoDB, 3 Lambdas (Node.js 20.x), API Gateway REST, S3 + CloudFront.
+  IaC completa: DynamoDB, 3 Lambdas (Node.js 20.x), API Gateway REST con Usage Plan,
+  S3 + CloudFront (OAC, HTTPS only), IAM least-privilege, alarmas de costo.
 
 Globals:
   Function:
@@ -15,7 +16,7 @@ Globals:
       Variables:
         SESSIONS_TABLE_NAME: !Ref SessionsTable
         BEDROCK_REGION: !Ref AWS::Region
-        BEDROCK_MODEL_ID: anthropic.claude-3-5-sonnet-20241022-v2:0
+        BEDROCK_MODEL_ID: !Ref BedrockModelId
         ALLOWED_ORIGIN: !Sub 'https://${CloudFrontDistribution.DomainName}'
         LOG_LEVEL: INFO
 
@@ -24,11 +25,19 @@ Parameters:
     Type: String
     Default: prod
     Description: API Gateway stage name
+  BedrockModelId:
+    Type: String
+    Default: anthropic.claude-3-5-sonnet-20241022-v2:0
+    Description: Bedrock model ID for NPC inference
+  CostAlarmEmail:
+    Type: String
+    Default: ''
+    Description: Email for cost alarm notifications (leave empty to skip SNS subscription)
 
 Resources:
-  # ─────────────────────────────────────────────────────────────
-  # DynamoDB — Single-table design
-  # ─────────────────────────────────────────────────────────────
+  # ═══════════════════════════════════════════════════════════════
+  # DynamoDB — Single-table design, encryption at rest, TTL
+  # ═══════════════════════════════════════════════════════════════
   SessionsTable:
     Type: AWS::DynamoDB::Table
     Properties:
@@ -50,15 +59,95 @@ Resources:
       SSESpecification:
         SSEEnabled: true
 
-  # ─────────────────────────────────────────────────────────────
+  # ═══════════════════════════════════════════════════════════════
+  # IAM Roles — Least privilege, one per Lambda (Req 22.9)
+  # ═══════════════════════════════════════════════════════════════
+  InitSessionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: InitSessionDynamoDB
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - dynamodb:BatchWriteItem
+                Resource: !GetAtt SessionsTable.Arn
+
+  GetStateRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: GetStateDynamoDB
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - dynamodb:Query
+                  - dynamodb:BatchWriteItem
+                Resource: !GetAtt SessionsTable.Arn
+
+  HandleMessageRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: HandleMessageDynamoDB
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - dynamodb:Query
+                  - dynamodb:TransactWriteItems
+                Resource: !GetAtt SessionsTable.Arn
+        - PolicyName: HandleMessageBedrock
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - bedrock:InvokeModel
+                Resource: !Sub 'arn:aws:bedrock:${AWS::Region}::foundation-model/${BedrockModelId}'
+
+  # ═══════════════════════════════════════════════════════════════
   # Lambda Functions
-  # ─────────────────────────────────────────────────────────────
+  # ═══════════════════════════════════════════════════════════════
   InitSessionFunction:
     Type: AWS::Serverless::Function
     Properties:
       FunctionName: LaGemaDelSol-InitSession
       Handler: init-session.handler
       CodeUri: backend/dist/
+      Role: !GetAtt InitSessionRole.Arn
       Events:
         InitSessionApi:
           Type: Api
@@ -73,6 +162,9 @@ Resources:
       FunctionName: LaGemaDelSol-HandleMessage
       Handler: handle-message.handler
       CodeUri: backend/dist/
+      Timeout: 25
+      MemorySize: 512
+      Role: !GetAtt HandleMessageRole.Arn
       Events:
         HandleMessageApi:
           Type: Api
@@ -87,6 +179,7 @@ Resources:
       FunctionName: LaGemaDelSol-GetState
       Handler: get-state.handler
       CodeUri: backend/dist/
+      Role: !GetAtt GetStateRole.Arn
       Events:
         GetStateApi:
           Type: Api
@@ -95,9 +188,9 @@ Resources:
             Path: /session/state
             Method: GET
 
-  # ─────────────────────────────────────────────────────────────
-  # API Gateway REST API
-  # ─────────────────────────────────────────────────────────────
+  # ═══════════════════════════════════════════════════════════════
+  # API Gateway REST API with CORS (Req 22.8)
+  # ═══════════════════════════════════════════════════════════════
   GameApi:
     Type: AWS::Serverless::Api
     Properties:
@@ -105,10 +198,31 @@ Resources:
       StageName: !Ref StageName
       EndpointConfiguration:
         Type: REGIONAL
+      Cors:
+        AllowOrigin: !Sub "'https://${CloudFrontDistribution.DomainName}'"
+        AllowMethods: "'POST,GET,OPTIONS'"
+        AllowHeaders: "'Content-Type'"
 
-  # ─────────────────────────────────────────────────────────────
-  # S3 Bucket — Frontend static hosting (private, no public access)
-  # ─────────────────────────────────────────────────────────────
+  # Usage Plan: 5 req/s throttle, burst 10, quota 2000/day (Req 22.1)
+  ApiUsagePlan:
+    Type: AWS::ApiGateway::UsagePlan
+    DependsOn:
+      - GameApiprodStage
+    Properties:
+      UsagePlanName: LaGemaDelSol-UsagePlan
+      ApiStages:
+        - ApiId: !Ref GameApi
+          Stage: !Ref StageName
+      Throttle:
+        RateLimit: 5
+        BurstLimit: 10
+      Quota:
+        Limit: 2000
+        Period: DAY
+
+  # ═══════════════════════════════════════════════════════════════
+  # S3 Bucket — Frontend (private, OAC only) (Req 22.10)
+  # ═══════════════════════════════════════════════════════════════
   FrontendBucket:
     Type: AWS::S3::Bucket
     Properties:
@@ -136,9 +250,9 @@ Resources:
               StringEquals:
                 AWS:SourceArn: !Sub 'arn:aws:cloudfront::${AWS::AccountId}:distribution/${CloudFrontDistribution}'
 
-  # ─────────────────────────────────────────────────────────────
-  # CloudFront Distribution with Origin Access Control (OAC)
-  # ─────────────────────────────────────────────────────────────
+  # ═══════════════════════════════════════════════════════════════
+  # CloudFront — HTTPS only, OAC to S3 (Req 22.10)
+  # ═══════════════════════════════════════════════════════════════
   CloudFrontOAC:
     Type: AWS::CloudFront::OriginAccessControl
     Properties:
@@ -185,9 +299,57 @@ Resources:
         PriceClass: PriceClass_100
         HttpVersion: http2
 
-# ─────────────────────────────────────────────────────────────
+  # ═══════════════════════════════════════════════════════════════
+  # CloudWatch Log Groups — 14-day retention
+  # ═══════════════════════════════════════════════════════════════
+  InitSessionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${InitSessionFunction}'
+      RetentionInDays: 14
+
+  GetStateLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${GetStateFunction}'
+      RetentionInDays: 14
+
+  HandleMessageLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${HandleMessageFunction}'
+      RetentionInDays: 14
+
+  # ═══════════════════════════════════════════════════════════════
+  # Cost Controls — Billing Alarm (Req 22.14)
+  # ═══════════════════════════════════════════════════════════════
+  CostAlarmTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: LaGemaDelSol-CostAlarm
+
+  BillingAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: LaGemaDelSol-DailyCostAlarm
+      AlarmDescription: Alarm when estimated charges exceed $10 USD
+      Namespace: AWS/Billing
+      MetricName: EstimatedCharges
+      Dimensions:
+        - Name: Currency
+          Value: USD
+      Statistic: Maximum
+      Period: 86400
+      EvaluationPeriods: 1
+      Threshold: 10
+      ComparisonOperator: GreaterThanThreshold
+      AlarmActions:
+        - !Ref CostAlarmTopic
+      TreatMissingData: notBreaching
+
+# ═══════════════════════════════════════════════════════════════
 # Outputs
-# ─────────────────────────────────────────────────────────────
+# ═══════════════════════════════════════════════════════════════
 Outputs:
   ApiUrl:
     Description: API Gateway endpoint URL
@@ -200,3 +362,7 @@ Outputs:
   FrontendBucketName:
     Description: S3 bucket name for frontend deployment
     Value: !Ref FrontendBucket
+
+  TableName:
+    Description: DynamoDB table name
+    Value: !Ref SessionsTable

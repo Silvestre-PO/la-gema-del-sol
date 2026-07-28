@@ -70,8 +70,8 @@ graph TB
 
 | Variable | Descripción |
 |----------|-------------|
-| `DYNAMODB_TABLE_NAME` | Nombre de la tabla DynamoDB (`LaGemaDelSol-Sessions`) |
-| `BEDROCK_MODEL_ID` | ARN o ID del modelo Bedrock (e.g. `anthropic.claude-3-sonnet-20240229-v1:0`) |
+| `SESSIONS_TABLE_NAME` | Nombre de la tabla DynamoDB (`LaGemaDelSol-Sessions`) |
+| `BEDROCK_MODEL_ID` | ID del modelo Bedrock (e.g. `anthropic.claude-3-5-sonnet-20241022-v2:0`) |
 | `VITE_API_BASE_URL` | URL base del API Gateway (inyectada en el frontend en build time) |
 
 ### Pasos de despliegue
@@ -137,7 +137,7 @@ aws cloudfront create-invalidation --distribution-id <dist-id> --paths "/*"
 
 - [Diseño técnico detallado](.kiro/specs/la-gema-del-sol/design.md) — Arquitectura, componentes, modelos de datos, flujos de secuencia
 - [Requisitos completos](.kiro/specs/la-gema-del-sol/requirements.md) — 22 requisitos con criterios de aceptación formales
-- [Workflow Kiro](.kiro/README.md) — Cómo se usó Kiro (Specs, Steering, Hooks) para construir el proyecto
+- [Workflow Kiro](.kiro/README.md) — Cómo se usó Kiro (Specs, Steering) para construir el proyecto
 
 ## 🙏 Créditos
 
