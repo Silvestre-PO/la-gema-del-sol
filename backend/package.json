@@ -1,0 +1,21 @@
+{
+  "name": "@lgds/backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Lambdas de La Gema del Sol (Node.js 20.x)",
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --build"
+  },
+  "dependencies": {
+    "@aws-sdk/client-bedrock-runtime": "3.1096.0",
+    "@aws-sdk/client-dynamodb": "3.1096.0",
+    "@aws-sdk/lib-dynamodb": "3.1096.0",
+    "uuid": "14.0.1"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "8.10.162",
+    "tsup": "8.5.1"
+  }
+}

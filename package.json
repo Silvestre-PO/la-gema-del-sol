@@ -1,0 +1,35 @@
+{
+  "name": "la-gema-del-sol",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "RPG 2D pixel art con NPCs agenticos impulsados por Amazon Bedrock",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "workspaces": [
+    "shared",
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "typecheck": "tsc --build --force",
+    "test": "vitest run --passWithNoTests",
+    "test:watch": "vitest",
+    "assets:generate": "node tools/generate-assets.mjs && node tools/generate-tilemaps.mjs",
+    "tilemaps:generate": "node tools/generate-tilemaps.mjs",
+    "dev": "npm run dev --workspace @lgds/frontend",
+    "build": "bash scripts/build.sh",
+    "deploy": "bash scripts/deploy.sh",
+    "deploy:infra": "sam build && sam deploy --no-confirm-changeset --stack-name ${STACK_NAME:-LaGemaDelSol}",
+    "deploy:frontend": "bash scripts/deploy-frontend.sh",
+    "clean": "tsc --build --clean"
+  },
+  "devDependencies": {
+    "@types/node": "20.19.43",
+    "fast-check": "4.9.0",
+    "typescript": "5.9.3",
+    "vitest": "4.1.10"
+  }
+}

@@ -1,0 +1,202 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  La Gema del Sol — RPG 2D pixel art con NPCs agénticos impulsados por Amazon Bedrock.
+  Base IaC: DynamoDB, 3 Lambdas (Node.js 20.x), API Gateway REST, S3 + CloudFront.
+
+Globals:
+  Function:
+    Runtime: nodejs20.x
+    Architectures:
+      - x86_64
+    MemorySize: 256
+    Timeout: 30
+    Environment:
+      Variables:
+        SESSIONS_TABLE_NAME: !Ref SessionsTable
+        BEDROCK_REGION: !Ref AWS::Region
+        BEDROCK_MODEL_ID: anthropic.claude-3-5-sonnet-20241022-v2:0
+        ALLOWED_ORIGIN: !Sub 'https://${CloudFrontDistribution.DomainName}'
+        LOG_LEVEL: INFO
+
+Parameters:
+  StageName:
+    Type: String
+    Default: prod
+    Description: API Gateway stage name
+
+Resources:
+  # ─────────────────────────────────────────────────────────────
+  # DynamoDB — Single-table design
+  # ─────────────────────────────────────────────────────────────
+  SessionsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: LaGemaDelSol-Sessions
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+      SSESpecification:
+        SSEEnabled: true
+
+  # ─────────────────────────────────────────────────────────────
+  # Lambda Functions
+  # ─────────────────────────────────────────────────────────────
+  InitSessionFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: LaGemaDelSol-InitSession
+      Handler: init-session.handler
+      CodeUri: backend/dist/
+      Events:
+        InitSessionApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref GameApi
+            Path: /session/init
+            Method: POST
+
+  HandleMessageFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: LaGemaDelSol-HandleMessage
+      Handler: handle-message.handler
+      CodeUri: backend/dist/
+      Events:
+        HandleMessageApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref GameApi
+            Path: /message
+            Method: POST
+
+  GetStateFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: LaGemaDelSol-GetState
+      Handler: get-state.handler
+      CodeUri: backend/dist/
+      Events:
+        GetStateApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref GameApi
+            Path: /session/state
+            Method: GET
+
+  # ─────────────────────────────────────────────────────────────
+  # API Gateway REST API
+  # ─────────────────────────────────────────────────────────────
+  GameApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      Name: LaGemaDelSol-API
+      StageName: !Ref StageName
+      EndpointConfiguration:
+        Type: REGIONAL
+
+  # ─────────────────────────────────────────────────────────────
+  # S3 Bucket — Frontend static hosting (private, no public access)
+  # ─────────────────────────────────────────────────────────────
+  FrontendBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub 'lagema-del-sol-frontend-${AWS::AccountId}'
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  FrontendBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref FrontendBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowCloudFrontOAC
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub '${FrontendBucket.Arn}/*'
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub 'arn:aws:cloudfront::${AWS::AccountId}:distribution/${CloudFrontDistribution}'
+
+  # ─────────────────────────────────────────────────────────────
+  # CloudFront Distribution with Origin Access Control (OAC)
+  # ─────────────────────────────────────────────────────────────
+  CloudFrontOAC:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: LaGemaDelSol-OAC
+        Description: OAC for La Gema del Sol frontend bucket
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  CloudFrontDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        DefaultRootObject: index.html
+        Origins:
+          - Id: S3Origin
+            DomainName: !GetAtt FrontendBucket.RegionalDomainName
+            OriginAccessControlId: !Ref CloudFrontOAC
+            S3OriginConfig:
+              OriginAccessIdentity: ''
+        DefaultCacheBehavior:
+          TargetOriginId: S3Origin
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods:
+            - GET
+            - HEAD
+          CachedMethods:
+            - GET
+            - HEAD
+          ForwardedValues:
+            QueryString: false
+            Cookies:
+              Forward: none
+          Compress: true
+        CustomErrorResponses:
+          - ErrorCode: 403
+            ResponseCode: 200
+            ResponsePagePath: /index.html
+          - ErrorCode: 404
+            ResponseCode: 200
+            ResponsePagePath: /index.html
+        PriceClass: PriceClass_100
+        HttpVersion: http2
+
+# ─────────────────────────────────────────────────────────────
+# Outputs
+# ─────────────────────────────────────────────────────────────
+Outputs:
+  ApiUrl:
+    Description: API Gateway endpoint URL
+    Value: !Sub 'https://${GameApi}.execute-api.${AWS::Region}.amazonaws.com/${StageName}'
+
+  CloudFrontDomain:
+    Description: CloudFront distribution domain name
+    Value: !GetAtt CloudFrontDistribution.DomainName
+
+  FrontendBucketName:
+    Description: S3 bucket name for frontend deployment
+    Value: !Ref FrontendBucket

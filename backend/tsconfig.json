@@ -1,0 +1,16 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022"],
+    "types": ["node"],
+    "outDir": "../.tsbuild/backend",
+    "rootDir": "."
+  },
+  "include": [
+    "functions/**/*.ts",
+    "shared/**/*.ts",
+    "prompts/**/*.ts",
+    "tsup.config.ts"
+  ],
+  "references": [{ "path": "../shared" }]
+}

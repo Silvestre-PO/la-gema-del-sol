@@ -1,0 +1,366 @@
+{
+  "generatedBy": "tools/generate-assets.mjs",
+  "license": "MIT (original procedural work, no third-party attribution required)",
+  "note": "Functional placeholders. Swap for a licensed art pack without changing keys, frame sizes or tile indices.",
+  "iconSize": 32,
+  "tilesets": [
+    {
+      "key": "world-tileset",
+      "path": "assets/tilesets/world-tileset.png",
+      "width": 64,
+      "height": 32,
+      "tileWidth": 16,
+      "tileHeight": 16,
+      "columns": 4,
+      "tileCount": 8,
+      "margin": 0,
+      "spacing": 0,
+      "tileIndex": {
+        "grass": 0,
+        "path": 1,
+        "wall": 2,
+        "shop": 3,
+        "gateClosed": 4,
+        "dungeonFloor": 5,
+        "dungeonWall": 6,
+        "altar": 7
+      },
+      "bytes": 814
+    }
+  ],
+  "spritesheets": [
+    {
+      "key": "player",
+      "role": "Aventurero jugable",
+      "path": "assets/sprites/player.png",
+      "width": 96,
+      "height": 128,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "frameCount": 12,
+      "directionOrder": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "framesPerDirection": 3,
+      "animations": {
+        "walk-down": {
+          "start": 0,
+          "end": 2,
+          "frames": [
+            0,
+            1,
+            2
+          ]
+        },
+        "walk-left": {
+          "start": 3,
+          "end": 5,
+          "frames": [
+            3,
+            4,
+            5
+          ]
+        },
+        "walk-right": {
+          "start": 6,
+          "end": 8,
+          "frames": [
+            6,
+            7,
+            8
+          ]
+        },
+        "walk-up": {
+          "start": 9,
+          "end": 11,
+          "frames": [
+            9,
+            10,
+            11
+          ]
+        }
+      },
+      "bytes": 779
+    },
+    {
+      "key": "marin",
+      "role": "Comerciante Marin",
+      "path": "assets/sprites/marin.png",
+      "width": 96,
+      "height": 128,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "frameCount": 12,
+      "directionOrder": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "framesPerDirection": 3,
+      "animations": {
+        "walk-down": {
+          "start": 0,
+          "end": 2,
+          "frames": [
+            0,
+            1,
+            2
+          ]
+        },
+        "walk-left": {
+          "start": 3,
+          "end": 5,
+          "frames": [
+            3,
+            4,
+            5
+          ]
+        },
+        "walk-right": {
+          "start": 6,
+          "end": 8,
+          "frames": [
+            6,
+            7,
+            8
+          ]
+        },
+        "walk-up": {
+          "start": 9,
+          "end": 11,
+          "frames": [
+            9,
+            10,
+            11
+          ]
+        }
+      },
+      "bytes": 917
+    },
+    {
+      "key": "aldor",
+      "role": "Guardia Aldor",
+      "path": "assets/sprites/aldor.png",
+      "width": 96,
+      "height": 128,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "frameCount": 12,
+      "directionOrder": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "framesPerDirection": 3,
+      "animations": {
+        "walk-down": {
+          "start": 0,
+          "end": 2,
+          "frames": [
+            0,
+            1,
+            2
+          ]
+        },
+        "walk-left": {
+          "start": 3,
+          "end": 5,
+          "frames": [
+            3,
+            4,
+            5
+          ]
+        },
+        "walk-right": {
+          "start": 6,
+          "end": 8,
+          "frames": [
+            6,
+            7,
+            8
+          ]
+        },
+        "walk-up": {
+          "start": 9,
+          "end": 11,
+          "frames": [
+            9,
+            10,
+            11
+          ]
+        }
+      },
+      "bytes": 982
+    },
+    {
+      "key": "kaelen",
+      "role": "Sabio Kaelen",
+      "path": "assets/sprites/kaelen.png",
+      "width": 96,
+      "height": 128,
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "frameCount": 12,
+      "directionOrder": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "framesPerDirection": 3,
+      "animations": {
+        "walk-down": {
+          "start": 0,
+          "end": 2,
+          "frames": [
+            0,
+            1,
+            2
+          ]
+        },
+        "walk-left": {
+          "start": 3,
+          "end": 5,
+          "frames": [
+            3,
+            4,
+            5
+          ]
+        },
+        "walk-right": {
+          "start": 6,
+          "end": 8,
+          "frames": [
+            6,
+            7,
+            8
+          ]
+        },
+        "walk-up": {
+          "start": 9,
+          "end": 11,
+          "frames": [
+            9,
+            10,
+            11
+          ]
+        }
+      },
+      "bytes": 921
+    }
+  ],
+  "icons": [
+    {
+      "key": "icon-gate",
+      "path": "assets/sprites/icon-gate.png",
+      "width": 32,
+      "height": 32,
+      "bytes": 139
+    },
+    {
+      "key": "icon-altar",
+      "path": "assets/sprites/icon-altar.png",
+      "width": 32,
+      "height": 32,
+      "bytes": 176
+    },
+    {
+      "key": "icon-gem",
+      "path": "assets/sprites/icon-gem.png",
+      "width": 32,
+      "height": 32,
+      "bytes": 225
+    },
+    {
+      "key": "icon-torch",
+      "path": "assets/sprites/icon-torch.png",
+      "width": 32,
+      "height": 32,
+      "bytes": 190
+    },
+    {
+      "key": "icon-coin",
+      "path": "assets/sprites/icon-coin.png",
+      "width": 32,
+      "height": 32,
+      "bytes": 227
+    }
+  ],
+  "audio": [
+    {
+      "key": "trust-up",
+      "path": "assets/audio/trust-up.wav",
+      "format": "wav",
+      "channels": 1,
+      "bitsPerSample": 16,
+      "sampleRate": 22050,
+      "durationMs": 550,
+      "bytes": 24300
+    },
+    {
+      "key": "trust-down",
+      "path": "assets/audio/trust-down.wav",
+      "format": "wav",
+      "channels": 1,
+      "bitsPerSample": 16,
+      "sampleRate": 22050,
+      "durationMs": 500,
+      "bytes": 22094
+    },
+    {
+      "key": "item-pickup",
+      "path": "assets/audio/item-pickup.wav",
+      "format": "wav",
+      "channels": 1,
+      "bitsPerSample": 16,
+      "sampleRate": 22050,
+      "durationMs": 320,
+      "bytes": 14156
+    },
+    {
+      "key": "coin-spend",
+      "path": "assets/audio/coin-spend.wav",
+      "format": "wav",
+      "channels": 1,
+      "bitsPerSample": 16,
+      "sampleRate": 22050,
+      "durationMs": 400,
+      "bytes": 17684
+    },
+    {
+      "key": "gate-open",
+      "path": "assets/audio/gate-open.wav",
+      "format": "wav",
+      "channels": 1,
+      "bitsPerSample": 16,
+      "sampleRate": 22050,
+      "durationMs": 1200,
+      "bytes": 52964
+    },
+    {
+      "key": "victory-sting",
+      "path": "assets/audio/victory-sting.wav",
+      "format": "wav",
+      "channels": 1,
+      "bitsPerSample": 16,
+      "sampleRate": 22050,
+      "durationMs": 1500,
+      "bytes": 66194
+    },
+    {
+      "key": "defeat-sting",
+      "path": "assets/audio/defeat-sting.wav",
+      "format": "wav",
+      "channels": 1,
+      "bitsPerSample": 16,
+      "sampleRate": 22050,
+      "durationMs": 1400,
+      "bytes": 61784
+    }
+  ]
+}

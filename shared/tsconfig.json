@@ -1,0 +1,10 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022"],
+    "types": [],
+    "outDir": "../.tsbuild/shared",
+    "rootDir": "."
+  },
+  "include": ["types/**/*.ts", "game/**/*.ts", "test/**/*.ts"]
+}
